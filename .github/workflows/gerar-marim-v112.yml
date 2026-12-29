@@ -1,4 +1,4 @@
-name: Gerar Marim V11.1 - Instalador e Portatil
+name: Gerar Marim V11.2 - Instalador e Portatil
 on:
   workflow_dispatch:
 permissions:
@@ -23,10 +23,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $expected = '3046D84703755226E7BD79A81F0D3C5440E11653DBE297893E54DF7CDAA3540B'
-          $actual = (Get-FileHash -LiteralPath 'Marim-V11.1-LavaOrange.zip' -Algorithm SHA256).Hash
+          $expected = '0331FBF44D4F29342071627312C392892E54C0739A7FFAD30D646063E91591B6'
+          $actual = (Get-FileHash -LiteralPath 'Marim-V11.2-LavaOrange.zip' -Algorithm SHA256).Hash
           if ($actual -ne $expected) { throw 'ZIP incorreto. Envie exatamente o arquivo V11 Lava Orange.' }
-          Expand-Archive -LiteralPath Marim-V11.1-LavaOrange.zip -DestinationPath fonte -Force
+          Expand-Archive -LiteralPath Marim-V11.2-LavaOrange.zip -DestinationPath fonte -Force
           if ((Get-Content 'fonte/ui/index.html' -Raw) -notmatch 'MARIM OS') { throw 'Interface Marim ausente.' }
           if (!(Test-Path 'fonte/ui/src/marim-os/lava.css')) { throw 'Tema Lava Orange ausente.' }
       - name: Compilar aplicativo, DLL e instalador
@@ -39,14 +39,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           $ErrorActionPreference = 'Stop'
-          if ((Get-Content Cargo.toml -Raw) -notmatch '(?m)^version\s*=\s*"2\.4\.14"') { throw 'Envie o ZIP correto da V11 antes de executar.' }
+          if ((Get-Content Cargo.toml -Raw) -notmatch '(?m)^version\s*=\s*"2\.4\.15"') { throw 'Envie o ZIP correto da V11 antes de executar.' }
           $env:CI = 'true'
           $env:TAURI_APP_PATH = Join-Path $PWD 'app'
           $env:TAURI_FRONTEND_PATH = $PWD.Path
           $env:CARGO_TARGET_DIR = Join-Path $PWD 'target'
           $env:MARIM_SIGNED_UPDATER = '0'
-          # Usa o instalador online oficial do WebView2 apenas se necessario no PC do usuario.
-          # Evita baixar o pacote offline de 127 MB durante a compilacao.
+          # Evita baixar o WebView2 offline durante a compilacao.
           $configPath = 'app/tauri.release.conf.json'
           $cfg = Get-Content $configPath -Raw | ConvertFrom-Json -AsHashtable
           $cfg.bundle.windows.webviewInstallMode = @{ type = 'downloadBootstrapper'; silent = $true }
@@ -67,9 +66,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm.cmd --prefix ui ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --test ui/tests/marim-v11.test.mjs ui/tests/marim-logistics.test.mjs
+          node --test ui/tests/marim-v11.test.mjs ui/tests/marim-logistics.test.mjs ui/tests/marim-gps.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm.cmd --prefix ui run test -- src/shared/marimWarnings.test.ts
+          npm.cmd --prefix ui run test -- src/shared/marimWarnings.test.ts src/cabin/maps/seaTiles.test.ts src/cabin/maps/style.test.ts src/cabin/maps/mapView.test.ts
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm.cmd --prefix ui run build:release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -80,34 +79,34 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & (Join-Path $PWD 'node_modules\.bin\tauri.cmd') build --ci --config (Join-Path $PWD 'app\tauri.release.conf.json')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Montar instalador Marim V11.1
+      - name: Montar instalador Marim V11.2
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $files = @(Get-ChildItem 'fonte/target/release/bundle/nsis' -Filter '*.exe' -File)
           if ($files.Count -ne 1) { throw 'Instalador NSIS nao localizado ou ambiguo.' }
-          New-Item -ItemType Directory -Path 'Marim-V11.1-Installer' -Force | Out-Null
-          Copy-Item $files[0].FullName 'Marim-V11.1-Installer/MarimOS-Setup.exe'
+          New-Item -ItemType Directory -Path 'Marim-V11.2-Installer' -Force | Out-Null
+          Copy-Item $files[0].FullName 'Marim-V11.2-Installer/MarimOS-Setup.exe'
           $signature = $files[0].FullName + '.sig'
-          if (Test-Path -LiteralPath $signature) { Copy-Item -LiteralPath $signature -Destination 'Marim-V11.1-Installer/MarimOS-Setup.exe.sig' }
-          Copy-Item 'fonte/app/tauri.release.conf.json' 'Marim-V11.1-Installer/release-build-config.json'
-          Copy-Item 'Marim-V11.1-LavaOrange.zip' 'Marim-V11.1-Installer/'
-          Copy-Item '.github/workflows/gerar-marim-v111.yml' 'Marim-V11.1-Installer/'
-          Copy-Item 'fonte/LICENSE' 'Marim-V11.1-Installer/LICENSE.txt'
-          Copy-Item 'fonte/MARIM.md' 'Marim-V11.1-Installer/'
-          Get-FileHash 'Marim-V11.1-Installer/MarimOS-Setup.exe' -Algorithm SHA256
+          if (Test-Path -LiteralPath $signature) { Copy-Item -LiteralPath $signature -Destination 'Marim-V11.2-Installer/MarimOS-Setup.exe.sig' }
+          Copy-Item 'fonte/app/tauri.release.conf.json' 'Marim-V11.2-Installer/release-build-config.json'
+          Copy-Item 'Marim-V11.2-LavaOrange.zip' 'Marim-V11.2-Installer/'
+          Copy-Item '.github/workflows/gerar-marim-v112.yml' 'Marim-V11.2-Installer/'
+          Copy-Item 'fonte/LICENSE' 'Marim-V11.2-Installer/LICENSE.txt'
+          Copy-Item 'fonte/MARIM.md' 'Marim-V11.2-Installer/'
+          Get-FileHash 'Marim-V11.2-Installer/MarimOS-Setup.exe' -Algorithm SHA256
       - name: Disponibilizar instalador
         uses: actions/upload-artifact@v4
         with:
-          name: Marim-V11.1-Installer
-          path: Marim-V11.1-Installer/
+          name: Marim-V11.2-Installer
+          path: Marim-V11.2-Installer/
           if-no-files-found: error
           compression-level: 0
       - name: Montar pacote portatil
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $out = Join-Path $PWD 'Marim-V11.1-LavaOrange-Portable'
+          $out = Join-Path $PWD 'Marim-V11.2-LavaOrange-Portable'
           New-Item -ItemType Directory -Path $out -Force | Out-Null
           foreach ($f in @('westplay.exe','westplay.dll','westplay-probe.exe','westplay-maps.exe')) {
             $p = Join-Path $PWD "fonte\target\release\$f"
@@ -122,16 +121,16 @@ jobs:
             Copy-Item -LiteralPath (Join-Path 'fonte' $f) -Destination $out
           }
           New-Item -ItemType Directory -Path (Join-Path $out 'fonte') -Force | Out-Null
-          Copy-Item -LiteralPath 'Marim-V11.1-LavaOrange.zip' -Destination (Join-Path $out 'fonte')
-          Copy-Item -LiteralPath '.github/workflows/gerar-marim-v111.yml' -Destination (Join-Path $out 'fonte')
+          Copy-Item -LiteralPath 'Marim-V11.2-LavaOrange.zip' -Destination (Join-Path $out 'fonte')
+          Copy-Item -LiteralPath '.github/workflows/gerar-marim-v112.yml' -Destination (Join-Path $out 'fonte')
           $launcher = @'
           @echo off
           setlocal EnableExtensions DisableDelayedExpansion
           cd /d "%~dp0"
-          title MARIM V11 - Portable Gaming
+          title MARIM V11.2 - Portable Gaming
           color 06
           echo ==========================================
-          echo     MARIM V11 - PORTABLE GAMING
+          echo     MARIM V11.2 - PORTABLE GAMING
           echo ==========================================
           for %%F in (westplay.exe westplay.dll westplay-probe.exe westplay-maps.exe ui\cabin.html) do (
             if not exist "%%F" (
@@ -205,7 +204,7 @@ jobs:
           '@
           [IO.File]::WriteAllText((Join-Path $out 'INICIAR-MARIM.bat'), ($launcher -replace "\r?\n", "`r`n") + "`r`n", [Text.Encoding]::ASCII)
           $instructions = @'
-          MARIM V11 - PORTABLE GAMING (Lava Orange)
+          MARIM V11.2 - PORTABLE GAMING (Lava Orange)
           Versao de teste, Windows x64. Base WestPlay, GPL-3.0-or-later.
 
           1. Extraia TODOS os arquivos em uma pasta gravavel.
@@ -228,7 +227,7 @@ jobs:
       - name: Disponibilizar pacote portatil
         uses: actions/upload-artifact@v4
         with:
-          name: Marim-V11.1-LavaOrange-Portable
-          path: Marim-V11.1-LavaOrange-Portable/
+          name: Marim-V11.2-LavaOrange-Portable
+          path: Marim-V11.2-LavaOrange-Portable/
           if-no-files-found: error
           compression-level: 6
